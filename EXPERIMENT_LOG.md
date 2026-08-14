@@ -104,9 +104,19 @@
 
 ## 2026-08-14｜最终可复现性 smoke
 
-- 状态：运行前登记。
+- 状态：已完成并验收。
 - 目的：在项目已初始化独立 Git 后，验证 `environment.txt` 能记录真实 commit 及 Python/PyTorch/NumPy/SciPy/Matplotlib/Pandas/PyYAML/psutil 版本。
 - 配置：`configs/pinn_forward_smoke.yaml`，10 epoch CPU。
 - 命令：`python scripts/run_forward.py --config configs/pinn_forward_smoke.yaml`。
 - 边界：只验证可复现性元数据和工程链路，不更新正式科学指标。
 - 历史限制：此前所有正式 run 生成时项目尚未初始化 Git，`environment.txt` 中为 `not-a-git-repository`；该事实不能追溯修改，正式配置、日志、checkpoint 和结果仍原样保留。
+- run：`results/pinn_forward_smoke_20260814-193205/`。
+- 验收：`environment.txt` 记录真实 commit `95c53e3ce21a83c1f909f4e74a00febf2166f08f`，以及 Python 3.12.13、PyTorch 2.13 CPU、NumPy 2.5.2、SciPy 1.18、Matplotlib 3.11.1、Pandas 2.3.3、PyYAML 6.0.3、psutil 7.2.2。
+
+## 2026-08-14｜最终交付审计与暂停
+
+- 全量测试：`python -m pytest -q`，结果 `25 passed`。
+- 自动审计：`python scripts/audit_completion.py --root . --output results/completion_audit.json`，结果 `11/11 passed`。
+- 覆盖范围：项目文件、无绝对路径配置、FDM/网格收敛、正式运行产物、公平观测协议、21-run 消融、E6 收敛与梯度、初始 `k` 敏感性、真实失败案例、环境与 Git、汇总图。
+- 历史限制：早期正式 run 的 Git 字段不可追溯补写；最终 smoke 已证明当前记录链路可记录真实 commit。
+- 状态：本次迭代完成后按用户要求暂停实验；未启动新的训练任务。

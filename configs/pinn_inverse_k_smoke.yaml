@@ -1,0 +1,63 @@
+run_id: pinn_inverse_k_smoke
+seed: 42
+device: cpu
+dtype: float32
+problem:
+  Lx: 1.0
+  Ly: 1.0
+  tf: 0.1
+  rho: 1.0
+  c: 1.0
+  k: 0.1
+  T0: 0.0
+  source:
+    type: gaussian
+    amplitude: 5.0
+    center: [0.5, 0.5]
+    sigma: 0.12
+  boundary:
+    left: {type: dirichlet, value: 0.0}
+    right: {type: dirichlet, value: 0.0}
+    bottom: {type: dirichlet, value: 0.0}
+    top: {type: dirichlet, value: 0.0}
+fdm:
+  nx: 21
+  ny: 21
+  nt: 101
+  scheme: explicit_euler
+sampling:
+  Nf: 128
+  Nic: 64
+  Nbc: 32
+  Ndata: 4
+  sensor_layout: fixed_uniform
+  noise_level: 0.0
+  validation_fraction: 0.2
+network:
+  layers: 3
+  width: 32
+  activation: tanh
+  input_scaling: minus_one_to_one
+inverse:
+  initial_k: 0.05
+  minimum_k: 1.0e-6
+training:
+  optimizer: adam
+  lr: 0.001
+  epochs: 10
+  loss_weights: {pde: 1.0, ic: 10.0, bc: 10.0, data: 100.0}
+  eval_interval: 5
+  log_interval: 1
+  resample_interval: 5
+  scheduler: {type: reduce_on_plateau, factor: 0.5, patience: 2, min_lr: 1.0e-6}
+output:
+  save_dir: results
+ablation:
+  mode: one_factor_at_a_time
+  baseline_sensor_count: 4
+  baseline_noise_level: 0.0
+  sensor_counts: [4, 8]
+  noise_levels: [0.0, 0.01]
+  seeds: [42]
+  noise_scale: temperature_range
+  sensor_layout: fixed_uniform

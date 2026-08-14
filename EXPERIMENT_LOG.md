@@ -1,0 +1,103 @@
+# 实验迭代日志
+
+## 2026-08-14｜消融收尾与 E6 前置能力迭代
+
+### 本轮完成
+
+- 完成手册 E0–E5 的正式证据：FDM、PINN 正问题、同观测数据 MLP、`k` 反演、传感器数量消融和噪声消融。
+- `results/ablation_manifest.csv` 已审计为 21/21 完成；严格总表为 `results/experiment_summary.csv`。
+- 修复带小数噪声前缀被 `Path.with_suffix()` 截断的问题，并恢复零噪声汇总。
+- 将消融报告脚本改为只读取 manifest 合规 run 的 `best` checkpoint 指标，不混入 smoke 或旧失败目录。
+- 新增配置化 `loss_weight_schedule` 解析、训练峰值 RSS、推理耗时和每点推理耗时记录。
+
+### 本轮验证
+
+- 命令：`python -m pytest -q`；结果：`17 passed`。
+- 命令：`python scripts/run_forward.py --config configs/pinn_forward_smoke.yaml`。
+- smoke 目录：`results/pinn_forward_smoke_20260814-183730/`。
+- 实测工程字段：训练时间 `0.0946213 s`、训练峰值 RSS `317.9609 MiB`、全 FDM 网格推理时间 `0.0029391 s`、每点推理 `0.0659864 μs`。
+- `metrics.csv` 已包含 `weight_pde/weight_ic/weight_bc/weight_data`，证明实际 epoch 权重可审计。
+
+以上性能数字来自 10-epoch smoke，仅证明记录链路正确，不进入正式结果或简历。
+
+### 用户要求后的暂停点
+
+- 暂停时间：完成上述 smoke 与记录后。
+- 未启动任何新的 10,000-epoch 正式实验。
+- 手册 E6“损失权重固定 vs 分阶段/自适应”仍待正式三种子运行。
+- 初始 `k` 敏感性目前只有正式基线 `initial_k=0.05`；`0.02` 与 `0.15` 等对照仍待运行。
+- 新增效率字段只在本轮之后的新 run 中存在；旧正式 run 的训练耗时仍可用，但峰值 RSS/推理耗时不可追溯补写。
+
+### 恢复实验时的第一步
+
+暂停期间仅完成了配置准备和静态测试，没有运行实验：
+
+- `configs/pinn_forward_phased.yaml`：正式 E6 分阶段权重配置；除 `run_id` 和 schedule 外与固定权重基线一致。
+- `configs/pinn_forward_phased_smoke.yaml`：10 epoch 权重切换 smoke 配置，尚未运行。
+- `configs/pinn_inverse_k_init002.yaml` 与 `pinn_inverse_k_init015.yaml`：不同初始 `k` 的敏感性配置，尚未运行。
+- `tests/test_protocol_configs.py` 验证单因素差异和配置无本机绝对路径；当前测试结果为 `20 passed`。
+
+恢复实验时：
+
+1. 先运行 `pinn_forward_phased_smoke.yaml`，核对 epoch 1–5 的 `weight_pde=0.1`、epoch 6–10 的 `weight_pde=1.0`。
+2. 用 seed 42/123/2026 运行 `pinn_forward_phased.yaml`，与现有固定权重三种子同口径比较。
+3. 用两个初始 `k` 配置至少先在 seed 42 做敏感性对照。
+4. 汇总 E6、初值敏感性和正式效率字段，再执行完整交付审计。
+
+## 2026-08-14｜E6 分阶段权重实验恢复
+
+### E6-S0｜schedule smoke
+
+- 状态：已完成并验收。
+- 目的：验证训练器实际按配置切换 loss 权重，并同时保留 RSS/推理计时字段。
+- 唯一协议变化：相对普通 forward smoke，`weight_pde` 在 epoch 1–5 为 0.1、epoch 6–10 为 1.0；其他 smoke 问题、采样、网络和 seed 保持一致。
+- 配置：`configs/pinn_forward_phased_smoke.yaml`。
+- 命令：`python scripts/run_forward.py --config configs/pinn_forward_phased_smoke.yaml`。
+- 验收：run 目录完整；`metrics.csv` 的权重切换与配置一致；`summary.json` 包含训练时间、峰值 RSS、推理耗时与每点耗时。
+- run：`results/pinn_forward_phased_smoke_20260814-185552/`。
+- 权重审计：epoch 1–5 的 `weight_pde=0.1`，epoch 6–10 的 `weight_pde=1.0`；IC/BC/data 权重全程为 10/10/0。
+- 工程字段：训练 `0.1761702 s`、峰值 RSS `317.0352 MiB`、推理 `0.0028671 s`、每点 `0.0643699 μs`。
+- smoke Relative L2=`1.08765`，仅证明短链路，不作为 E6 科学结论。
+
+### E6-F1｜分阶段权重正式三种子
+
+- 状态：已完成并关闭 E6。
+- 研究问题：前 1,000 epoch 降低 PDE 权重、随后恢复固定权重，是否改变正式正问题的收敛和测试误差。
+- 固定项：二维问题、FDM 网格、Nf/Nic/Nbc、5×64 tanh 网络、Adam、学习率、10,000 epoch、评测间隔与 seed `[42,123,2026]`。
+- 唯一变量：固定基线全程 `pde/ic/bc/data=1/10/10/0`；候选在 epoch 1–1000 使用 `0.1/10/10/0`，epoch 1001–10000 恢复 `1/10/10/0`。
+- 配置：`configs/pinn_forward_phased.yaml`。
+- 命令：`python scripts/run_forward_seeds.py --config configs/pinn_forward_phased.yaml --seeds 42 123 2026`。
+- 预定统计：best Relative L2、MAE、Max AE、热点位置误差、training_seconds、峰值 RSS、推理时间；报告 mean、sample std、failure_count，不删除失败 seed。
+- runs：`pinn_forward_phased_seed42_20260814-185631`、`...seed123_20260814-190119`、`...seed2026_20260814-190559`。
+- 正式权重审计：三次 run 的 epoch 1000 均为 `weight_pde=0.1`，epoch 1001 均切换为 `weight_pde=1.0`；其余权重保持 10/10/0。
+- best Relative L2：`1.2621%`、`0.9526%`、`0.6478%`；均值=`0.9542%`、样本标准差=`0.3071%`，技术失败数=`0`。
+- best MAE 均值=`0.00034913`；Max AE 均值=`0.00356844`；热点位置误差三次均为 `0`。
+- 候选本机 CPU 工程统计：训练时间=`282.047±3.185 s`、峰值 RSS=`492.56±30.50 MiB`、推理时间=`0.11990±0.01171 s`、每点推理=`0.17788±0.01737 μs`。
+- 与固定权重基线对比：固定权重 Relative L2=`1.1911%±0.2927%`，分阶段权重=`0.9542%±0.3071%`；候选组均值相对降低=`19.89%`。该结论仅限当前合成热传导、三种子、相同训练预算。
+- 证据：`results/metrics/pinn_forward_phased_multiseed.*`、`pinn_forward_phased_final_multiseed.*`、`e6_fixed_vs_phased.*`。
+- 收敛证据：`results/metrics/e6_fixed_vs_phased_convergence.csv/.png`；CSV 保留逐 epoch 三种子 mean/std，图采用 100-epoch 滚动中位数仅用于可读展示，垂线为 epoch 1000 权重切换。
+- 梯度证据：`results/metrics/e6_loss_gradient_audit.csv/.json/.png`；在各组 best checkpoint、按保存配置与 seed 重生成的训练配点上计算分项参数梯度 L2 范数。
+- best checkpoint 加权梯度均值（fixed→phased）：PDE `0.00772→0.02016`、IC `0.01178→0.01039`、BC `0.01842→0.00730`。PDE 候选标准差 `0.03020` 较大，说明终点梯度剖面跨 seed 不稳定；该审计不代表训练全程梯度轨迹。
+- 测试：`23 passed`；两张 E6 图均完成视觉检查。
+
+## 2026-08-14｜初始 k 敏感性实验
+
+### IK-S1｜seed42 单因素初值对照
+
+- 状态：已完成并验收。
+- 研究问题：在相同数据、seed、网络、训练预算和验证选模规则下，初始热导率是否影响最终恢复参数。
+- 基线：`initial_k=0.05`，已有 run `results/pinn_inverse_k_20260814-160134/`。
+- 候选：`initial_k=0.02` 与 `0.15`，配置分别为 `configs/pinn_inverse_k_init002.yaml`、`pinn_inverse_k_init015.yaml`。
+- 固定项：seed42、16 传感器、零噪声、相同 FDM 真值、5×64 tanh、10,000 epoch、每 100 epoch 重采样、validation temperature loss 选 best checkpoint。
+- 命令：分别执行 `python scripts/run_inverse.py --config <candidate.yaml>`。
+- 预定统计：best estimated k、k relative error、validation data loss、全场 Relative L2、训练时间、峰值 RSS、推理耗时；不使用真实 k 选模。
+- `initial_k=0.02` 已完成：run=`results/pinn_inverse_k_init002_20260814-191648/`；best epoch=`9000`，estimated k=`0.09680046`，k 误差=`3.1995%`，validation data loss=`4.4315e-08`，全场 Relative L2=`1.2260%`。
+- `initial_k=0.02` 工程记录：训练 `284.789 s`、峰值 RSS `458.41 MiB`、推理 `0.10764 s`、每点 `0.15969 μs`。
+- 阶段判断：按预定 `≤5%` 验收线恢复成功；须待 `0.15` 完成及传感器协议审计后形成初值敏感性结论。
+- `initial_k=0.15` 已完成：run=`results/pinn_inverse_k_init015_20260814-192207/`；best epoch=`10000`，estimated k=`0.10082216`，k 误差=`0.8222%`，validation data loss=`5.1411e-08`，全场 Relative L2=`1.7497%`。
+- `initial_k=0.15` 工程记录：训练 `272.881 s`、峰值 RSS `454.70 MiB`、推理 `0.10960 s`。
+- 协议审计：0.02/0.05/0.15 三个 run 的 `all/train/validation` points 与 temperature 数组逐字段最大差异均为 `0`；功能配置除 initial_k/run metadata 外一致。
+- 三初值 best 参数误差依次为 `3.1995%`、`0.0332%`、`0.8222%`，均满足 `≤5%`；低初值恢复更慢且误差较高，高初值轨迹先过冲至约 0.23 后回落。
+- 结论边界：在本 seed42、16 传感器、零噪声协议下最终参数均可恢复，但优化路径、best epoch 和残留误差对初值敏感；单 seed 对照不能外推为总体鲁棒性。
+- 证据：`results/metrics/initial_k_sensitivity_seed42.csv/.json/.png`；轨迹图已视觉检查。
+- 测试：`24 passed`。

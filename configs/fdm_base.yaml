@@ -1,0 +1,29 @@
+run_id: fdm_base
+seed: 42
+problem:
+  Lx: 1.0
+  Ly: 1.0
+  tf: 0.1
+  rho: 1.0
+  c: 1.0
+  k: 0.1
+  T0: 0.0
+  source:
+    type: gaussian
+    amplitude: 5.0
+    center: [0.5, 0.5]
+    sigma: 0.12
+  boundary:
+    left: {type: dirichlet, value: 0.0}
+    right: {type: dirichlet, value: 0.0}
+    bottom: {type: dirichlet, value: 0.0}
+    top: {type: dirichlet, value: 0.0}
+fdm:
+  nx: 41
+  ny: 41
+  nt: 401
+  scheme: explicit_euler
+output:
+  save_dir: results
+  log_interval: 50
+

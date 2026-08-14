@@ -1,0 +1,51 @@
+run_id: pinn_forward_phased_smoke
+seed: 42
+device: cpu
+dtype: float32
+problem:
+  Lx: 1.0
+  Ly: 1.0
+  tf: 0.1
+  rho: 1.0
+  c: 1.0
+  k: 0.1
+  T0: 0.0
+  source:
+    type: gaussian
+    amplitude: 5.0
+    center: [0.5, 0.5]
+    sigma: 0.12
+  boundary:
+    left: {type: dirichlet, value: 0.0}
+    right: {type: dirichlet, value: 0.0}
+    bottom: {type: dirichlet, value: 0.0}
+    top: {type: dirichlet, value: 0.0}
+fdm:
+  nx: 21
+  ny: 21
+  nt: 101
+  scheme: explicit_euler
+sampling:
+  Nf: 128
+  Nic: 64
+  Nbc: 32
+  Ndata: 0
+network:
+  layers: 3
+  width: 32
+  activation: tanh
+  input_scaling: minus_one_to_one
+training:
+  optimizer: adam
+  lr: 0.001
+  epochs: 10
+  loss_weights: {pde: 1.0, ic: 10.0, bc: 10.0, data: 0.0}
+  loss_weight_schedule:
+    - start_epoch: 1
+      weights: {pde: 0.1, ic: 10.0, bc: 10.0, data: 0.0}
+    - start_epoch: 6
+      weights: {pde: 1.0, ic: 10.0, bc: 10.0, data: 0.0}
+  eval_interval: 5
+  log_interval: 1
+output:
+  save_dir: results

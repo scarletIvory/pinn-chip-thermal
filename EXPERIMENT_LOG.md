@@ -101,3 +101,12 @@
 - 结论边界：在本 seed42、16 传感器、零噪声协议下最终参数均可恢复，但优化路径、best epoch 和残留误差对初值敏感；单 seed 对照不能外推为总体鲁棒性。
 - 证据：`results/metrics/initial_k_sensitivity_seed42.csv/.json/.png`；轨迹图已视觉检查。
 - 测试：`24 passed`。
+
+## 2026-08-14｜最终可复现性 smoke
+
+- 状态：运行前登记。
+- 目的：在项目已初始化独立 Git 后，验证 `environment.txt` 能记录真实 commit 及 Python/PyTorch/NumPy/SciPy/Matplotlib/Pandas/PyYAML/psutil 版本。
+- 配置：`configs/pinn_forward_smoke.yaml`，10 epoch CPU。
+- 命令：`python scripts/run_forward.py --config configs/pinn_forward_smoke.yaml`。
+- 边界：只验证可复现性元数据和工程链路，不更新正式科学指标。
+- 历史限制：此前所有正式 run 生成时项目尚未初始化 Git，`environment.txt` 中为 `not-a-git-repository`；该事实不能追溯修改，正式配置、日志、checkpoint 和结果仍原样保留。

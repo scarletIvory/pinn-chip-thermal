@@ -1,6 +1,6 @@
 # 二维瞬态热传导 PINN
 
-本仓库按《PINN二维瞬态热传导项目实施手册_2026-08-14》实现，用于补齐研究生期间 Research Assistant（RA）项目的可复现代码和实验证据。手册 E0–E6（FDM、PINN 正问题、同观测数据 MLP、`k` 反演、传感器/噪声消融及 loss 权重对照）以及 Robin 换热边界、`h` 单参数反演、`k+h` 联合反演均已有本机证据。具体数字、过程记录与适用边界以 `EVIDENCE.md`、`EXPERIMENT_LOG.md` 和 `PINN_Robin联合反演_RA实验报告_2026-08-16.md` 为准。
+本仓库实现二维瞬态热传导的 FDM 基线、PINN 正问题、同观测数据 MLP、`k` 反演、传感器/噪声消融、loss 权重对照，以及 Robin 换热边界、`h` 单参数反演和 `k+h` 联合反演。具体数字、过程记录与适用边界以 `EVIDENCE.md`、`EXPERIMENT_LOG.md` 和 `PINN_Robin联合反演_RA实验报告_2026-08-16.md` 为准。
 
 2026-08-16 的 Robin 拓展保留了失败开发运行，并在正式种子开始前通过 FDM 灵敏度分析修订联合反演观测协议：`h-only` 使用 `tf=0.5`、16 个 boundary-inclusive 传感器；`k+h` 使用 `tf=2.0`、36 个同布局传感器。两组均使用固定五种子与验证温度 MSE 选模，正式结果均为 5/5 通过。随后又按冻结协议完成 `k+h` 初值敏感性 20 runs、8/32 传感器 10 runs 和 1% 噪声 5 runs；扩展矩阵共 35/35 次技术完成，完成性审计为 148/148。
 
@@ -125,4 +125,4 @@ abs(k_estimated - k_true) / abs(k_true) * 100%
 
 ## 事实边界
 
-项目身份固定为研究生期间 Research Assistant（RA）。只有 `EVIDENCE.md` 指向的真实配置、日志、CSV 和图表可以支持量化表述；本 README 不声明任何尚未运行的误差或参数反演成果。
+只有 `EVIDENCE.md` 指向的真实配置、日志、CSV 和图表可以支持量化表述；本 README 不声明任何尚未运行的误差或参数反演成果。

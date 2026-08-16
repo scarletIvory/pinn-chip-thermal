@@ -8,6 +8,9 @@
 | PINN 正问题获得 Relative L2/MAE | **三种子正式结果已验证** | 三个正问题目录、独立 best checkpoint 评测及 `results/metrics/pinn_forward_multiseed.*` | `python scripts/run_forward_seeds.py --config configs/pinn_forward.yaml --seeds 123 2026` |
 | 反演热导率 k | **三种子正式结果已验证** | 三个合规反演目录、独立 checkpoint 评测和 `results/metrics/inverse_k_multiseed.*` | `python scripts/run_inverse_seeds.py --config configs/pinn_inverse_k.yaml --seeds 123 2026` |
 | 分析传感器数量和噪声影响 | **21-run 单因素消融已验证** | `ablation_manifest.csv`、21 个运行目录、严格汇总表/JSON 与两张趋势图 | `python scripts/make_report_figures.py --results results` |
+| Robin 边界与 `h` 单参数反演 | **五种子正式结果已验证** | Robin FDM/PINN、五个 `h-only` 目录及 `results/metrics/pinn_inverse_h_formal_5seed.*` | `python scripts/run_inverse_seeds.py --config configs/pinn_inverse_h_formal.yaml --seeds 7 42 123 2026 31415` |
+| `k+h` 联合反演 | **五种子正式结果已验证** | 灵敏度筛选、失败先导、五个合规目录及 `results/metrics/pinn_inverse_kh_formal_5seed.*` | `python scripts/run_inverse_seeds.py --config configs/pinn_inverse_kh_formal.yaml --seeds 7 42 123 2026 31415` |
+| `k+h` 初值、传感器与 1% 噪声稳健性 | **35-run 扩展矩阵已验证** | manifest、35 个运行目录、7 组五种子汇总及 `results/kh_extension_completion_audit.json` | `python scripts/audit_kh_extension_completion.py --stages p3 p4 p5` |
 
 ## 填写规则
 
@@ -82,6 +85,31 @@
 - 三个 run 的传感器、训练/验证划分和温度观测逐字段最大差异均为 `0`；checkpoint 均按 validation temperature loss 选择，不使用真实 k 选模。
 - 低初值 best epoch=9000，高/基线为 10000；高初值轨迹先过冲再回落。当前只支持“最终可恢复但路径与残留误差对初值敏感”的 seed42 单因素结论。
 - 证据：`results/metrics/initial_k_sensitivity_seed42.csv/.json/.png`；单 seed 不能表述为总体初值鲁棒性。
+
+### 2026-08-16｜Robin、h-only 与 k+h 联合反演
+
+- Robin 数值基线：`results/pinn_forward_robin_fdm_convergence_20260816-020041/`；21/31/41/61 网格最终中心温度依次为 `0.316791/0.314951/0.314313/0.313860`。Robin PINN 正问题先导为 `results/pinn_forward_robin_20260816-020044/`，best Relative L2=`0.9599%`。
+- `h-only` 正式配置：`configs/pinn_inverse_h_formal.yaml`；`tf=0.5`、16 个 boundary-inclusive 空间传感器、20 个时间片、10,000 epoch、种子 `7/42/123/2026/31415`。checkpoint 只按留出完整时间片的验证温度 MSE 选择。
+- `h-only` 五个合规目录：`results/pinn_inverse_h_formal_seed7_20260816-043428/`、`...seed42_20260816-044132/`、`...seed123_20260816-044844/`、`...seed2026_20260816-045543/`、`...seed31415_20260816-050228/`。
+- `h-only` best checkpoint 的 `h` 相对误差均值=`3.4808%`、样本标准差=`3.7109%`；全场 Relative L2 均值=`0.7871%`、样本标准差=`0.1762%`；按场 `≤5%`、`h≤10%` 验收为 `5/5`。直接证据：`results/metrics/pinn_inverse_h_formal_5seed.csv/.json/_trajectories.png`。
+- 初始联合先导 `results/pinn_inverse_kh_dev_frozen_seed314159_20260816-051024/` 失败：验证选中的 epoch 3000 对应 `k` 误差=`9.2946%`、`h` 误差=`26.0010%`。该失败触发观测协议诊断，未启动错误协议的五正式种子。
+- FDM 局部灵敏度证据：`results/metrics/kh_identifiability_design.csv/.json/.png`。从 `tf=0.5`、16 传感器改为 `tf=2.0`、36 个 boundary-inclusive 传感器后，最小奇异值由 `0.08628` 增至 `2.60435`，条件数由 `8.3106` 降至 `1.5669`，两列灵敏度绝对余弦由 `0.7937` 降至 `0.0868`。此筛选使用开发数据，发生在联合正式种子启动前。
+- `k+h` 正式配置：`configs/pinn_inverse_kh_formal.yaml`；`tf=2.0`、36 个 boundary-inclusive 空间传感器、20 个时间片、10,000 epoch，正式种子与验收线预先冻结。
+- `k+h` 五个合规目录：`results/pinn_inverse_kh_formal_seed7_20260816-052638/`、`...seed42_20260816-053317/`、`...seed123_20260816-053954/`、`...seed2026_20260816-054631/`、`...seed31415_20260816-055309/`。
+- `k+h` best checkpoint 的 `k` 相对误差均值=`0.4852%`、样本标准差=`0.1764%`；`h` 相对误差均值=`7.4995%`、样本标准差=`0.8659%`；全场 Relative L2 均值=`0.4513%`、样本标准差=`0.0743%`。按场 `≤5%`、`k≤5%`、`h≤10%` 联合验收为 `5/5`。直接证据：`results/metrics/pinn_inverse_kh_formal_5seed.csv/.json/_trajectories.png`。
+- 旧 `k-only` 当前代码兼容性 smoke：`results/pinn_inverse_k_smoke_20260816-060718/`；10 epoch 只证明隐式 `k-only` 配置仍可运行，metrics/summary 未误注册 `h`，不作为参数精度结果。
+- 完成审计：`python scripts/audit_robin_extension.py --root . --output results/robin_extension_completion_audit.json`，结果 `137/137 checks passed`。审计覆盖固定种子、配置一致性、必需产物、空间传感器数、完整时间片隔离、验证 MSE 最小点与 best checkpoint 一致性、best/last checkpoint 完整性、预注册阈值、均值/样本标准差重算、失败证据、旧 `k-only` 兼容性与报告文件。
+- 结论边界：以上为无噪声、二维无量纲合成热传导算例；更长观测窗和更多传感器属于联合可辨识性设计的一部分，不能与 16 传感器 `h-only` 结果解释为同一难度，也不能外推为真实芯片或工业设备精度。
+
+### 2026-08-16｜k+h 联合反演扩展矩阵（35 runs）
+
+- 固定协议：沿用 `configs/pinn_inverse_kh_formal.yaml` 的 `tf=2.0`、36 个 boundary-inclusive 传感器、10,000 epoch、验证温度 MSE checkpoint 与种子 `7/42/123/2026/31415`；每个初值组仅改变一个初始参数，传感器组仅改变空间传感器数，噪声组仅加入 1% 相对动态范围噪声。
+- 初值敏感性新增 4 组、20 runs。`k0=0.02/0.15`、`h0=0.04/0.30` 四组成功率均为 `5/5`；全场 Relative L2 均值依次为 `0.4547%/0.4261%/0.4375%/0.4252%`，`k` 误差均值为 `0.5239%/0.5704%/0.5516%/0.4559%`，`h` 误差均值为 `7.2682%/8.0313%/8.0306%/6.7167%`。只支持“在已测试初值范围内稳定恢复”，不外推到任意初值。
+- 传感器数量新增 2 组、10 runs。36 传感器基准为 `5/5`，全场/`k`/`h` 均值为 `0.4513%/0.4852%/7.4995%`；32 传感器为 `5/5`，对应 `0.4651%/0.5845%/7.9364%`；8 传感器为 `4/5`，对应 `1.0156%/0.9944%/8.7548%`。8 传感器 seed 7 的 best checkpoint 因 `h` 误差 `11.8661%` 未通过 `≤10%` 阈值，技术运行本身成功。
+- 1% 噪声组 5 runs 技术完成 `5/5`、指标通过 `4/5`；全场 Relative L2=`1.2910%±0.1021%`，`k` 误差=`2.2367%±0.8930%`，`h` 误差=`8.6934%±2.0721%`。seed 7 的 best checkpoint 为全场 `1.3234%`、`k=3.5250%`、`h=12.0579%`，仅因 `h` 超阈值判失败。
+- 直接证据：`results/manifests/kh_extension_matrix.csv`、`results/metrics/kh_extension_matrix.csv/.json`、各 `kh_extension_*_5seed.csv/.json/_trajectories.png`，以及 `kh_extension_p3/p4/p5_comparison.csv/.png`。
+- 配置审计：`results/kh_extension_config_audit.json`，`7/7` 通过；完成性审计：`python scripts/audit_kh_extension_completion.py --stages p3 p4 p5`，结果 `148/148 checks passed`。审计覆盖 35 个 run 的配置、必需产物、best 指标、checkpoint/轨迹以及 7 组汇总。
+- 结论边界：全部数据仍来自二维无量纲合成算例；1% 为合成独立噪声，不能代表真实传感器偏置、漂移、相关噪声或工业芯片精度。3% 联合噪声尚未运行，不能声称已得到完整噪声趋势。
 
 ### 真实失败与修正边界
 

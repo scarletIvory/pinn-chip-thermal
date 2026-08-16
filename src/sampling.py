@@ -51,13 +51,21 @@ def sample_training_points(problem: dict, sampling: dict, device, dtype, seed: i
     return TrainingPoints(interior, initial, boundaries)
 
 
-def fixed_sensor_data(fdm_result, count: int, noise_level: float, seed: int):
+def fixed_sensor_data(fdm_result, count: int, noise_level: float, seed: int, layout: str = "fixed_uniform"):
     """Select deterministic spatial sensors and use all nonzero FDM times."""
     if count < 1:
         raise ValueError("Sensor count must be positive")
     side = int(np.ceil(np.sqrt(count)))
-    x_targets = np.linspace(0.15 * fdm_result.x[-1], 0.85 * fdm_result.x[-1], side)
-    y_targets = np.linspace(0.15 * fdm_result.y[-1], 0.85 * fdm_result.y[-1], side)
+    if layout == "fixed_uniform":
+        lower, upper = 0.15, 0.85
+    elif layout == "boundary_aware":
+        lower, upper = 0.05, 0.95
+    elif layout == "boundary_inclusive":
+        lower, upper = 0.0, 1.0
+    else:
+        raise ValueError(f"Unsupported sensor layout: {layout}")
+    x_targets = np.linspace(lower * fdm_result.x[-1], upper * fdm_result.x[-1], side)
+    y_targets = np.linspace(lower * fdm_result.y[-1], upper * fdm_result.y[-1], side)
     x_indices = np.asarray([np.argmin(np.abs(fdm_result.x - value)) for value in x_targets])
     y_indices = np.asarray([np.argmin(np.abs(fdm_result.y - value)) for value in y_targets])
     spatial = [(iy, ix) for iy in y_indices for ix in x_indices][:count]

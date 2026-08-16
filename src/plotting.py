@@ -62,6 +62,22 @@ def plot_inverse_k(records: list[dict], true_k: float, path) -> None:
     plt.close(fig)
 
 
+def plot_inverse_parameters(records: list[dict], true_values: dict[str, float], path) -> None:
+    fig, axes = plt.subplots(len(true_values), 1, figsize=(7, 3.5 * len(true_values)), constrained_layout=True)
+    if len(true_values) == 1:
+        axes = [axes]
+    epochs = [row["epoch"] for row in records]
+    for axis, (name, true_value) in zip(axes, true_values.items()):
+        axis.plot(epochs, [row[name] for row in records], label=f"estimated {name}")
+        axis.axhline(true_value, color="black", linestyle="--", label=f"true {name}")
+        axis.set_xlabel("epoch")
+        axis.set_ylabel(name)
+        axis.grid(True, alpha=0.25)
+        axis.legend()
+    fig.savefig(path, dpi=180)
+    plt.close(fig)
+
+
 def plot_fdm_slices(result, path) -> None:
     indices = [0, len(result.t) // 2, len(result.t) - 1]
     vmin = float(result.temperature.min())

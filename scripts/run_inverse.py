@@ -11,7 +11,7 @@ from src.train_inverse import train_inverse
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Infer thermal conductivity k with a PINN")
+    parser = argparse.ArgumentParser(description="Infer configured thermal parameters with a PINN")
     parser.add_argument("--config", required=True)
     args = parser.parse_args()
     print(train_inverse(args.config))
@@ -19,4 +19,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

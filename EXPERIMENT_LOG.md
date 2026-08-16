@@ -120,3 +120,51 @@
 - 覆盖范围：项目文件、无绝对路径配置、FDM/网格收敛、正式运行产物、公平观测协议、21-run 消融、E6 收敛与梯度、初始 `k` 敏感性、真实失败案例、环境与 Git、汇总图。
 - 历史限制：早期正式 run 的 Git 字段不可追溯补写；最终 smoke 已证明当前记录链路可记录真实 commit。
 - 状态：本次迭代完成后按用户要求暂停实验；未启动新的训练任务。
+
+## 2026-08-16｜Robin 与联合反演正式迭代
+
+### 完成内容
+
+- 实现并测试 Robin FDM/PINN 边界、`h-only` 与 `k+h` 通用正参数反演、独立网络/参数学习率、boundary-inclusive 传感器布局和联合汇总审计脚本。
+- Robin FDM 网格收敛、Robin 正问题先导、`h-only` 五正式种子和 `k+h` 五正式种子均完成。
+- `h-only` 正式组：5/5 通过；`h` 误差 `3.4808%±3.7109%`，全场 Relative L2 `0.7871%±0.1762%`。
+- `k+h` 正式组：5/5 通过；`k` 误差 `0.4852%±0.1764%`，`h` 误差 `7.4995%±0.8659%`，全场 Relative L2 `0.4513%±0.0743%`。
+
+### 阶段闸门与协议修订
+
+- 原始短时间窗 `h-only` 和多组开发候选失败，证明温度场拟合良好不等于边界参数可辨识；失败目录均保留。
+- `h-only` 在正式运行前冻结为 `tf=0.5`、16 boundary-inclusive 传感器、10k epoch、data/BC 权重 `1000/100`。
+- 沿用该协议的 `k+h` 开发先导失败，故未直接烧五正式种子。FDM 灵敏度筛选后，在正式运行前将联合协议修订为 `tf=2.0`、36 boundary-inclusive 传感器；开发 seed 通过后冻结。
+- 两组正式 checkpoint 均只按留出完整时间片的验证温度 MSE 选择；真实参数误差只用于事后验收。
+
+### 收尾状态
+
+- 严格汇总：`results/metrics/pinn_inverse_h_formal_5seed.*` 与 `results/metrics/pinn_inverse_kh_formal_5seed.*`。
+- 可辨识性分析：`results/metrics/h_identifiability_screen_v2.*`、`results/metrics/kh_identifiability_design.*`。
+- 当前代码下补跑旧 `k-only` 兼容性 smoke：`results/pinn_inverse_k_smoke_20260816-060718/`，验证隐式目标配置与输出 schema 兼容；smoke 数字不进入正式结论。
+- 要求级完成审计：`results/robin_extension_completion_audit.json`，`137/137 checks passed`。
+- 该阶段结束时停止继续训练；后续扩展已在同日恢复并完成，见下一节。
+
+## 2026-08-16｜五小时 k+h 扩展矩阵
+
+### 执行范围
+
+- H0：34 项测试、Robin 既有审计 `137/137`、7 个扩展配置审计 `7/7`，并完成 10 epoch 开发 smoke。
+- P3：四个单因素初值组 `k0=0.02/0.15`、`h0=0.04/0.30`，每组五种子，共 20 runs。
+- P4：8 与 32 个空间传感器，零噪声，每组五种子，共 10 runs；36 传感器复用正式基准。
+- P5：36 个传感器、1% 相对动态范围噪声，五种子，共 5 runs。
+- 正式训练总计 35/35 次技术完成，未因结果好坏更改训练预算、种子或验收阈值。
+
+### 结果与失败样本
+
+- P3 四组均 `5/5` 通过；全场 Relative L2 组均值为 `0.4252%–0.4547%`，`k` 误差为 `0.4559%–0.5704%`，`h` 误差为 `6.7167%–8.0313%`。
+- P4 的 32 传感器组 `5/5` 通过；8 传感器组 `4/5`，seed 7 因 best checkpoint 的 `h=11.8661%` 超过 10%线判失败。稀疏观测下全场误差和方差均上升。
+- P5 的 1% 噪声组 `4/5`；全场 Relative L2=`1.2910%±0.1021%`，`k=2.2367%±0.8930%`，`h=8.6934%±2.0721%`。seed 7 因 `h=12.0579%` 判失败。
+- 两个失败均为指标恢复失败，不是技术执行失败；目录、日志、checkpoint 和指标均保留。
+
+### 收尾状态
+
+- 统一 manifest：`results/manifests/kh_extension_matrix.csv`。
+- 严格汇总：`results/metrics/kh_extension_matrix.csv/.json`，以及 7 组五种子统计与 P3/P4/P5 对比图。
+- 完成性审计：`results/kh_extension_completion_audit.json`，`148/148 checks passed`。
+- 当前不继续启动 3% 联合噪声；应先基于 1% 的 4/5 和 h 高方差分析传感器时间覆盖、噪声模型与参数相关性。

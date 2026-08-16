@@ -28,8 +28,19 @@ def stability_number(problem: dict[str, Any], fdm: dict[str, Any]) -> float:
     return alpha * dt * (1.0 / dx**2 + 1.0 / dy**2)
 
 
+def robin_boundary_value(adjacent, conductivity: float, h: float, ambient: float, spacing: float):
+    """First-order Robin boundary value for -k*dT/dn = h*(T-T_inf)."""
+    if conductivity <= 0:
+        raise ValueError("Robin boundary requires positive conductivity")
+    if h < 0:
+        raise ValueError("Robin boundary requires non-negative h")
+    denominator = conductivity + h * spacing
+    return (conductivity * adjacent + h * spacing * ambient) / denominator
+
+
 def _apply_boundary(field: np.ndarray, problem: dict[str, Any], dx: float, dy: float) -> None:
     boundary = problem["boundary"]
+    original = field.copy()
 
     def side(name: str, adjacent, spacing: float) -> np.ndarray | float:
         spec = boundary[name]
@@ -38,13 +49,30 @@ def _apply_boundary(field: np.ndarray, problem: dict[str, Any], dx: float, dy: f
             return float(spec.get("value", 0.0))
         if kind in {"neumann", "adiabatic"}:
             flux = float(spec.get("flux", 0.0))
-            return adjacent + flux * spacing / float(problem["k"])
+            return adjacent - flux * spacing / float(problem["k"])
+        if kind == "robin":
+            return robin_boundary_value(
+                adjacent,
+                float(problem["k"]),
+                float(spec["h"]),
+                float(spec.get("ambient", 0.0)),
+                spacing,
+            )
         raise ValueError(f"Unsupported boundary type for {name}: {kind}")
 
-    field[:, 0] = side("left", field[:, 1], dx)
-    field[:, -1] = side("right", field[:, -2], dx)
-    field[0, :] = side("bottom", field[1, :], dy)
-    field[-1, :] = side("top", field[-2, :], dy)
+    left = np.broadcast_to(side("left", original[:, 1], dx), (field.shape[0],)).copy()
+    right = np.broadcast_to(side("right", original[:, -2], dx), (field.shape[0],)).copy()
+    bottom = np.broadcast_to(side("bottom", original[1, :], dy), (field.shape[1],)).copy()
+    top = np.broadcast_to(side("top", original[-2, :], dy), (field.shape[1],)).copy()
+
+    field[1:-1, 0] = left[1:-1]
+    field[1:-1, -1] = right[1:-1]
+    field[0, 1:-1] = bottom[1:-1]
+    field[-1, 1:-1] = top[1:-1]
+    field[0, 0] = 0.5 * (left[0] + bottom[0])
+    field[0, -1] = 0.5 * (right[0] + bottom[-1])
+    field[-1, 0] = 0.5 * (left[-1] + top[0])
+    field[-1, -1] = 0.5 * (right[-1] + top[-1])
 
 
 def solve_fdm(config: dict[str, Any]) -> FDMResult:
@@ -92,4 +120,3 @@ def save_fdm(result: FDMResult, path) -> None:
         t=result.t,
         stability_number=result.stability_number,
     )
-

@@ -27,7 +27,7 @@ def main() -> None:
     args = parser.parse_args()
     base = load_config(args.config)
     output_config = copy.deepcopy(base)
-    output_config["run_id"] = "fdm_convergence"
+    output_config["run_id"] = f"{base.get('run_id', 'fdm')}_fdm_convergence"
     run_dir = make_run_dir(output_config)
     save_config(output_config, run_dir / "config.yaml")
     (run_dir / "environment.txt").write_text(environment_record(), encoding="utf-8")
@@ -78,4 +78,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

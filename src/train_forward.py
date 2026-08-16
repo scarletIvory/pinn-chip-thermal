@@ -47,6 +47,7 @@ def train_forward(config_or_path) -> Path:
             int(config["sampling"]["Ndata"]),
             float(config["sampling"].get("noise_level", 0.0)),
             seed,
+            str(config["sampling"].get("sensor_layout", "fixed_uniform")),
         )
         np.savez_compressed(
             run_dir / "sensor_data.npz", points=sensor_np, temperature=temperature_np

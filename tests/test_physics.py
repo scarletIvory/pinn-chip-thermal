@@ -46,3 +46,42 @@ def test_fixed_sensors_cover_interior_instead_of_hugging_boundaries():
     assert points[:, 0].min() >= 0.15
     assert points[:, 0].max() <= 0.85 + 1e-12
     assert np.any(np.abs(points[:, 0] - 0.5) <= 0.15)
+
+
+def test_boundary_aware_sensors_include_near_boundary_locations():
+    coordinates = np.linspace(0.0, 1.0, 41)
+    result = FDMResult(
+        np.zeros((3, 41, 41)), coordinates, coordinates, np.linspace(0.0, 0.1, 3), 0.1
+    )
+    points, _ = fixed_sensor_data(result, 16, 0.0, 42, layout="boundary_aware")
+    assert points[:, 0].min() == pytest.approx(0.05)
+    assert points[:, 0].max() == pytest.approx(0.95)
+    assert points[:, 1].min() == pytest.approx(0.05)
+    assert points[:, 1].max() == pytest.approx(0.95)
+
+
+def test_boundary_inclusive_sensors_include_robin_boundary_locations():
+    coordinates = np.linspace(0.0, 1.0, 41)
+    result = FDMResult(
+        np.zeros((3, 41, 41)), coordinates, coordinates, np.linspace(0.0, 0.1, 3), 0.1
+    )
+    points, _ = fixed_sensor_data(result, 16, 0.0, 42, layout="boundary_inclusive")
+    spatial = np.unique(points[:, :2], axis=0)
+    on_boundary = (
+        np.isclose(spatial[:, 0], 0.0)
+        | np.isclose(spatial[:, 0], 1.0)
+        | np.isclose(spatial[:, 1], 0.0)
+        | np.isclose(spatial[:, 1], 1.0)
+    )
+    assert len(spatial) == 16
+    assert on_boundary.sum() == 12
+    assert (~on_boundary).sum() == 4
+
+
+def test_unknown_sensor_layout_is_rejected():
+    coordinates = np.linspace(0.0, 1.0, 5)
+    result = FDMResult(
+        np.zeros((3, 5, 5)), coordinates, coordinates, np.linspace(0.0, 0.1, 3), 0.1
+    )
+    with pytest.raises(ValueError, match="Unsupported sensor layout"):
+        fixed_sensor_data(result, 4, 0.0, 42, layout="unknown")
